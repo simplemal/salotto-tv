@@ -248,8 +248,7 @@ public final class FirstRunActivity extends CardActivity {
         }
         prefs(this).edit().putBoolean(DONE, true).putInt(SEEN, PAGES_VERSION).apply();
         // Fresh, because seen from the Settings the language may have changed on the way.
-        startActivity(new Intent(this, MainActivity.class)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        startActivity(MainActivity.fresh(this));
         finish();
     }
 

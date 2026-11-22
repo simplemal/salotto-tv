@@ -20,6 +20,7 @@ import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.drawable.LayerDrawable;
+import android.net.ConnectivityManager;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.os.Handler;
@@ -364,6 +365,16 @@ public final class MainActivity extends CardActivity {
      */
     private static final float GLOW_LEAST = 0.001f;
 
+    /**
+     * The Home started again from nothing, in its own task, as the Home. By name it went through an
+     * ordinary page that closed its task first: on Google TV, Google's Home showed in between,
+     * fading into Salotto, on leaving the welcome seen from the Settings (2026-11-22).
+     */
+    static Intent fresh(Context context) {
+        return new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(context.getPackageName())
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+    }
+
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         // Opened by name, as the cover does after an update or the welcome when it ends, the Home was an
@@ -594,7 +605,7 @@ public final class MainActivity extends CardActivity {
         pillBox.setBackground(corners ? null : pillGlass);
         pillBox.setForeground(corners ? null : pillEdge);
         networkButton.setVisibility(clean ? View.VISIBLE : View.GONE);
-        if (clean) networkButton.setImageResource(DeviceInfo.wired(this) ? R.drawable.ic_ethernet : R.drawable.ic_wifi);
+        if (clean) networkButton.setImageResource(DeviceInfo.networkIcon(this));
         int icon = dp(corners ? FREE_ICON : PILL_ICON);
         for (ImageView button : new ImageView[]{controlButton, networkButton, pillButton}) {
             LinearLayout.LayoutParams size = (LinearLayout.LayoutParams) button.getLayoutParams();
@@ -1225,8 +1236,27 @@ public final class MainActivity extends CardActivity {
         root.postDelayed(saver, Math.max(SAVER_SHORTEST_MS, after - SAVER_AHEAD_MS));
     }
 
+    /** The connection's icon follows it while the Home is on screen: Wi-Fi turned off shows at once. */
+    private final ConnectivityManager.NetworkCallback networkWatch = new ConnectivityManager.NetworkCallback() {
+        @Override public void onAvailable(android.net.Network network) { root.post(MainActivity.this::showNetworkIcon); }
+        @Override public void onLost(android.net.Network network) { root.post(MainActivity.this::showNetworkIcon); }
+        @Override public void onCapabilitiesChanged(android.net.Network network, android.net.NetworkCapabilities caps) {
+            root.post(MainActivity.this::showNetworkIcon);
+        }
+    };
+
+    private void showNetworkIcon() {
+        if (networkButton != null && networkButton.getVisibility() == View.VISIBLE) networkButton.setImageResource(DeviceInfo.networkIcon(this));
+    }
+
     @Override protected void onResume() {
         super.onResume();
+        try {
+            getSystemService(ConnectivityManager.class).registerDefaultNetworkCallback(networkWatch);
+        } catch (RuntimeException e) {
+            // Already watching, or not allowed: the icon is set again at every layout.
+        }
+        showNetworkIcon();
         inFront = true;
         showing = true;
         opening = false;
@@ -1603,6 +1633,11 @@ public final class MainActivity extends CardActivity {
     }
 
     @Override protected void onPause() {
+        try {
+            getSystemService(ConnectivityManager.class).unregisterNetworkCallback(networkWatch);
+        } catch (RuntimeException e) {
+            // Was not watching.
+        }
         super.onPause();
         showing = false;
         root.removeCallbacks(offerStart);
