@@ -76,9 +76,13 @@ final class ControlPanel extends LinearLayout {
     private static final int RIM_LIGHT = 235;
     private static final Pattern WIFI_NAME = Pattern.compile("connected to \"(.*)\"");
 
-    /** A long name glides at this pace, and rests this long at each end. */
-    private static final long SLIDE_MS_PER_PX = 25;
-    private static final long SLIDE_REST_MS = 1200;
+    /**
+     * A long name glides at this pace, and rests this long at each end: half at the end of one way,
+     * half at the start of the other, one second in all (the user, 2026-11-22).
+     */
+    private static final long SLIDE_MS_PER_PX = 30;
+    private static final long SLIDE_REST_MS = 500;
+    private static final long SLIDE_LEAST_MS = 2000;
     private static final int SLIDE_MARGIN_DP = 4;
 
     private final class Tile {
@@ -159,6 +163,7 @@ final class ControlPanel extends LinearLayout {
             slider = null;
             if (gravity < 0) gravity = value.getGravity();
             value.setScrollX(0);
+            value.setTranslationX(0);
             // The words may be wider than their own view, which the tile cuts: what shows is up to the tile's edge.
             android.graphics.Rect place = new android.graphics.Rect();
             value.getDrawingRect(place);
@@ -177,9 +182,12 @@ final class ControlPanel extends LinearLayout {
             value.setEllipsize(null);
             value.setHorizontallyScrolling(true);
             value.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-            int far = (int) Math.ceil(wide - room);
-            android.animation.ValueAnimator go = android.animation.ValueAnimator.ofInt(0, far);
-            go.setDuration(SLIDE_REST_MS * 2 + far * SLIDE_MS_PER_PX);
+            float far = wide - room;
+            android.animation.ValueAnimator go = android.animation.ValueAnimator.ofFloat(0, far);
+            // A name only a little too long still moves slowly: a few pixels in a quarter of a second looked like a jerk.
+            go.setDuration(SLIDE_REST_MS * 2 + Math.max(SLIDE_LEAST_MS, (long) (far * SLIDE_MS_PER_PX)));
+            // The first rest is a whole second too.
+            go.setStartDelay(SLIDE_REST_MS);
             float rest = SLIDE_REST_MS / (float) go.getDuration();
             // Still at each end for a moment, then an even glide.
             go.setInterpolator(at -> {
@@ -193,7 +201,11 @@ final class ControlPanel extends LinearLayout {
                     step.cancel();
                     return;
                 }
-                value.setScrollX((int) step.getAnimatedValue());
+                // Whole pixels by scrolling, the rest by moving the view: by whole pixels alone, slow, it went in jerks.
+                float by = (float) step.getAnimatedValue();
+                int whole = (int) by;
+                value.setScrollX(whole);
+                value.setTranslationX(whole - by);
             });
             slider = go;
             go.start();
