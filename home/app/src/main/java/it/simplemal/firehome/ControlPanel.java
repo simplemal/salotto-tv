@@ -152,7 +152,7 @@ final class ControlPanel extends LinearLayout {
         }
 
         private android.animation.ValueAnimator slider;
-        private int gravity = -1;
+        private boolean stretched;
 
         /**
          * Words wider than the tile, as a long Wi-Fi name, go slowly to their end and back, resting
@@ -161,9 +161,14 @@ final class ControlPanel extends LinearLayout {
         private void slide() {
             if (slider != null) slider.cancel();
             slider = null;
-            if (gravity < 0) gravity = value.getGravity();
-            value.setScrollX(0);
             value.setTranslationX(0);
+            value.setLayerType(View.LAYER_TYPE_NONE, null);
+            if (stretched) {
+                android.view.ViewGroup.LayoutParams size = value.getLayoutParams();
+                size.width = android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
+                value.setLayoutParams(size);
+                stretched = false;
+            }
             // The words may be wider than their own view, which the tile cuts: what shows is up to the tile's edge.
             android.graphics.Rect place = new android.graphics.Rect();
             value.getDrawingRect(place);
@@ -173,15 +178,24 @@ final class ControlPanel extends LinearLayout {
             int room = Math.min(value.getWidth(), view.getWidth() - view.getPaddingRight() - edge - place.left)
                 - value.getTotalPaddingLeft() - value.getTotalPaddingRight();
             float wide = value.getPaint().measureText(value.getText().toString());
-            if (room <= 0 || wide <= room) {
+            // Only words in a column of their own, which cuts them as they move; a row's words stay cut short.
+            boolean inColumn = value.getParent() != view;
+            if (!inColumn || room <= 0 || wide <= room) {
                 value.setHorizontallyScrolling(false);
                 value.setEllipsize(TextUtils.TruncateAt.END);
-                value.setGravity(gravity);
                 return;
             }
             value.setEllipsize(null);
             value.setHorizontallyScrolling(true);
-            value.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+            // The whole name drawn, its column cutting it: then only the view moves, by fractions of a pixel.
+            // Scrolling the words by whole pixels and moving the view by the rest went back a pixel every
+            // few frames, the two not changing in the same frame (recorded on the Chromecast, 2026-11-22).
+            android.view.ViewGroup.LayoutParams size = value.getLayoutParams();
+            size.width = (int) Math.ceil(wide) + value.getTotalPaddingLeft() + value.getTotalPaddingRight();
+            value.setLayoutParams(size);
+            stretched = true;
+            // Drawn as words, Android puts them on whole pixels: a step every few frames. As a picture they move by fractions.
+            value.setLayerType(View.LAYER_TYPE_HARDWARE, null);
             float far = wide - room;
             android.animation.ValueAnimator go = android.animation.ValueAnimator.ofFloat(0, far);
             // A name only a little too long still moves slowly: a few pixels in a quarter of a second looked like a jerk.
@@ -201,11 +215,7 @@ final class ControlPanel extends LinearLayout {
                     step.cancel();
                     return;
                 }
-                // Whole pixels by scrolling, the rest by moving the view: by whole pixels alone, slow, it went in jerks.
-                float by = (float) step.getAnimatedValue();
-                int whole = (int) by;
-                value.setScrollX(whole);
-                value.setTranslationX(whole - by);
+                value.setTranslationX(-(float) step.getAnimatedValue());
             });
             slider = go;
             go.start();
