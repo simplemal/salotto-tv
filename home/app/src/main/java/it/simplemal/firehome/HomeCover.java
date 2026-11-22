@@ -394,7 +394,9 @@ final class HomeCover {
         }
         if (frame.getVisibility() != View.VISIBLE) return;
         main.removeCallbacks(hide);
-        main.postDelayed(hide, waking ? WAKE_AFTER_HOME_MS : AFTER_HOME_MS);
+        // Google TV fades Salotto in over its own Home every time, not only on waking: closing YouTube
+        // after a Cast showed it through the fade (2026-11-22).
+        main.postDelayed(hide, waking || Fire.GOOGLE_TV ? WAKE_AFTER_HOME_MS : AFTER_HOME_MS);
     }
 
     private void hide() {

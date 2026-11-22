@@ -76,6 +76,11 @@ final class ControlPanel extends LinearLayout {
     private static final int RIM_LIGHT = 235;
     private static final Pattern WIFI_NAME = Pattern.compile("connected to \"(.*)\"");
 
+    /** A long name glides at this pace, and rests this long at each end. */
+    private static final long SLIDE_MS_PER_PX = 25;
+    private static final long SLIDE_REST_MS = 1200;
+    private static final int SLIDE_MARGIN_DP = 4;
+
     private final class Tile {
         final LinearLayout view = new LinearLayout(getContext());
         final ImageView icon = new ImageView(getContext());
@@ -142,13 +147,67 @@ final class ControlPanel extends LinearLayout {
             value.setTextColor(lit ? Color.BLACK : Color.argb(180, 255, 255, 255));
         }
 
+        private android.animation.ValueAnimator slider;
+        private int gravity = -1;
+
+        /**
+         * Words wider than the tile, as a long Wi-Fi name, go slowly to their end and back, resting
+         * at each end: the user's request of 2026-11-22. Shorter ones stay still, cut as before.
+         */
+        private void slide() {
+            if (slider != null) slider.cancel();
+            slider = null;
+            if (gravity < 0) gravity = value.getGravity();
+            value.setScrollX(0);
+            // The words may be wider than their own view, which the tile cuts: what shows is up to the tile's edge.
+            android.graphics.Rect place = new android.graphics.Rect();
+            value.getDrawingRect(place);
+            view.offsetDescendantRectToMyCoords(value, place);
+            // In the clean Home the lit white is inset in the tile: past it, dark words on dark do not show.
+            int edge = (cleanLook ? host.dp(CLEAN_LIT_INSET) : 0) + host.dp(SLIDE_MARGIN_DP);
+            int room = Math.min(value.getWidth(), view.getWidth() - view.getPaddingRight() - edge - place.left)
+                - value.getTotalPaddingLeft() - value.getTotalPaddingRight();
+            float wide = value.getPaint().measureText(value.getText().toString());
+            if (room <= 0 || wide <= room) {
+                value.setHorizontallyScrolling(false);
+                value.setEllipsize(TextUtils.TruncateAt.END);
+                value.setGravity(gravity);
+                return;
+            }
+            value.setEllipsize(null);
+            value.setHorizontallyScrolling(true);
+            value.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+            int far = (int) Math.ceil(wide - room);
+            android.animation.ValueAnimator go = android.animation.ValueAnimator.ofInt(0, far);
+            go.setDuration(SLIDE_REST_MS * 2 + far * SLIDE_MS_PER_PX);
+            float rest = SLIDE_REST_MS / (float) go.getDuration();
+            // Still at each end for a moment, then an even glide.
+            go.setInterpolator(at -> {
+                float moving = Math.max(0f, Math.min(1f, (at - rest) / (1f - 2 * rest)));
+                return moving * moving * (3 - 2 * moving);
+            });
+            go.setRepeatMode(android.animation.ValueAnimator.REVERSE);
+            go.setRepeatCount(android.animation.ValueAnimator.INFINITE);
+            go.addUpdateListener(step -> {
+                if (!value.isAttachedToWindow()) {
+                    step.cancel();
+                    return;
+                }
+                value.setScrollX((int) step.getAnimatedValue());
+            });
+            slider = go;
+            go.start();
+        }
+
         void link(boolean on) {
             linked = on;
             paint();
         }
 
         void show(String text, boolean on) {
+            boolean same = text.equals(value.getText().toString());
             value.setText(text);
+            if (!same || slider == null) value.post(this::slide);
             active = on;
             paint();
             if (small && (view.isFocused() || view == chosen)) describe(this);

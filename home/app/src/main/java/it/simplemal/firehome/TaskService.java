@@ -719,6 +719,13 @@ public final class TaskService extends AccessibilityService {
         registerReceiver(screenOff, new IntentFilter(Intent.ACTION_SCREEN_OFF));
         if (Fire.GOOGLE_TV) registerReceiver(screenOn, new IntentFilter(Intent.ACTION_SCREEN_ON));
         if (Fire.GOOGLE_TV) holdCast();
+        if (Fire.GOOGLE_TV && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            try {
+                getSystemService(android.net.ConnectivityManager.class).registerDefaultNetworkCallback(networkBack);
+            } catch (RuntimeException e) {
+                Log.w(TAG, "No network watch", e);
+            }
+        }
         cover = new HomeCover(this);
         showVeil();
         HomeCover.doubleHome = getSharedPreferences(KEYS_FILE, MODE_PRIVATE).getBoolean(DOUBLE_HOME, false);
@@ -735,6 +742,13 @@ public final class TaskService extends AccessibilityService {
     }
 
     @Override public void onDestroy() {
+        if (Fire.GOOGLE_TV && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            try {
+                getSystemService(android.net.ConnectivityManager.class).unregisterNetworkCallback(networkBack);
+            } catch (RuntimeException e) {
+                // Was not watching.
+            }
+        }
         if (castHeld) {
             castHeld = false;
             try {
@@ -1215,13 +1229,39 @@ public final class TaskService extends AccessibilityService {
         if (homeLog != null) return;
         if (!own && client == null) {
             // There the connection is made now, not at the first command: the log is what covers Google's Home.
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && adb != null) adb.post(this::connected);
+            // Not in the first moments after power-on: finding the port is heavy, and Salotto's own Home
+            // was coming seconds late (2026-11-22).
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && adb != null) {
+                adb.removeCallbacks(connectForLog);
+                adb.postDelayed(connectForLog, Math.max(0, BOOT_QUIET_MS - SystemClock.elapsedRealtime()));
+            }
             return;
         }
         Thread thread = new Thread(own ? this::watchOwnLog : this::watchHomeLog, "home-log");
         thread.setDaemon(true);
         thread.start();
     }
+
+    /** After power-on the adb connection for the log waits until this much time has passed. */
+    private static final long BOOT_QUIET_MS = 60000;
+    /** Wireless debugging comes back a moment after the Wi-Fi. */
+    private static final long AFTER_NETWORK_MS = 5000;
+    private final Runnable connectForLog = this::connected;
+
+    /**
+     * Wireless debugging needs the Wi-Fi: with none at power-on the connection fails and was never
+     * tried again (2026-11-22, the Wi-Fi turned off for a test). When a network comes, it is tried again.
+     */
+    private final android.net.ConnectivityManager.NetworkCallback networkBack = new android.net.ConnectivityManager.NetworkCallback() {
+        @Override public void onAvailable(android.net.Network network) {
+            if (client != null || adb == null) return;
+            adb.postDelayed(() -> {
+                if (client != null) return;
+                refused = false;
+                if (homeLog == null) connected();
+            }, Math.max(AFTER_NETWORK_MS, BOOT_QUIET_MS - SystemClock.elapsedRealtime()));
+        }
+    };
 
     private void watchOwnLog() {
         try {
