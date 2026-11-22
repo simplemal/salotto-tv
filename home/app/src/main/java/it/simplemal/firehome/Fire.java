@@ -69,7 +69,12 @@ final class Fire {
     static final String QUICK_MENU = "com.amazon.tv.quicksettings.ui";
     static final String SETTINGS = "com.amazon.tv.settings.v2";
     static final String UNINSTALL_PROGRESS = ".television.UninstallAppProgress";
-    static final String INSTALLER = "com.android.packageinstaller";
+    /**
+     * Android's installer, which asks before an app updates itself. Google TV has Google's own: the
+     * Install of an update was never pressed there (found on the Chromecast, 2026-11-22). Its word
+     * for the button is read from it, in the TV's language, as on Fire OS.
+     */
+    static final String INSTALLER = GOOGLE_TV ? "com.google.android.packageinstaller" : "com.android.packageinstaller";
     static final String INSTALL_BUTTON = "android:id/button1";
     /** Android 9 gives its button another name. */
     static final String INSTALL_BUTTON_9 = INSTALLER + ":id/ok_button";
