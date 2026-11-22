@@ -249,6 +249,12 @@ public final class TaskService extends AccessibilityService {
             done.accept(false);
             return;
         }
+        if (Fire.GOOGLE_TV) {
+            // Google TV's page says «Forza interruzione» and asks again in a window of its own: Fire OS's
+            // steps never found it (2026-11-22). Salotto's shell stops the app directly, as Android's own button does.
+            onAdb(null, open -> open.ask("stop " + pkg), reply -> service.main.post(() -> done.accept("ok".equals(reply))));
+            return;
+        }
         String name = HomeApps.label(service, pkg);
         Intent page = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pkg));
         service.onFirePage(page, new String[][]{Fire.forceStop(service)}, new String[]{service.getString(R.string.task_press_to_close, name)},
@@ -262,7 +268,8 @@ public final class TaskService extends AccessibilityService {
      */
     static void prepareStop(Activity page, View button, String pkg, IntConsumer answer) {
         TaskService service = running;
-        if (service == null) {
+        // On Google TV the OK on the X stops the app through the shell: nothing to prepare.
+        if (service == null || Fire.GOOGLE_TV) {
             answer.accept(STOP_FAILED);
             return;
         }
