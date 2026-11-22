@@ -1041,8 +1041,7 @@ public final class SettingsActivity extends CardActivity {
         show(getString(R.string.settings_language), choices(Language.NAMES, Arrays.asList(Language.CODES).indexOf(Language.code(this)),
             R.drawable.ic_s_language, index -> {
                 Language.set(this, Language.CODES[index]);
-                startActivity(new Intent(this, MainActivity.class)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+                startActivity(MainActivity.fresh(this));
             }));
     }
 

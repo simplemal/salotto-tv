@@ -100,6 +100,25 @@ final class DeviceInfo {
 
     static boolean wired(Context context) { return wiredLink(context) != null; }
 
+    /**
+     * The icon of the connection: Wi-Fi or cable, crossed out when there is none. Crossed-out cable
+     * when a cable is in but no address came; otherwise crossed-out Wi-Fi. Asked by the user on
+     * 2026-11-22: with the Wi-Fi off the icon still said connected.
+     */
+    static int networkIcon(Context context) {
+        if (online(context)) return wired(context) ? R.drawable.ic_ethernet : R.drawable.ic_wifi;
+        return cableIn() ? R.drawable.ic_ethernet_off : R.drawable.ic_wifi_off;
+    }
+
+    /** A cable in the port, with or without an address: the kernel's own word, where an app can read it. */
+    private static boolean cableIn() {
+        try {
+            return "1".equals(new String(Bytes.read(new java.io.File("/sys/class/net/eth0/carrier"))).trim());
+        } catch (java.io.IOException | RuntimeException e) {
+            return false;
+        }
+    }
+
     static boolean online(Context context) {
         return context.getSystemService(ConnectivityManager.class).getActiveNetwork() != null;
     }

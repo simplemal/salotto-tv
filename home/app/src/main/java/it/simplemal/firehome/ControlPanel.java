@@ -741,6 +741,7 @@ final class ControlPanel extends LinearLayout {
         int rssi = getContext().getSystemService(WifiManager.class).getConnectionInfo().getRssi();
         int level = WifiManager.calculateSignalLevel(rssi, LEVELS + 1);
         tile.link(level > 0);
+        if (level == 0) tile.icon.setImageResource(R.drawable.ic_wifi_off);
         tile.show(level == 0 ? getContext().getString(R.string.panel_not_connected)
             : wifiName != null ? wifiName : getContext().getString(R.string.panel_connected), false);
         if (level == 0 || !TaskService.ready()) return;

@@ -74,6 +74,8 @@
         <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LEANBACK_LAUNCHER" /></intent>
         <intent><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent>
         <package android:name="it.simplemal.firehome.cover" />
+        <!-- Google TV: Google's Cast receiver, held awake by TaskService. -->
+        <intent><action android:name="com.google.cast.action.BIND" /></intent>
     </queries>
     <application
         android:supportsRtl="true" android:label="Salotto" android:icon="@drawable/home_icon"

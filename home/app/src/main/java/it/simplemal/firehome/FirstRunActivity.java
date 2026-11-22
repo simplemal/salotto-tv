@@ -250,8 +250,7 @@ public final class FirstRunActivity extends CardActivity {
         }
         prefs(this).edit().putBoolean(DONE, true).putInt(SEEN, PAGES_VERSION).apply();
         // Fresh, because seen from the Settings the language may have changed on the way.
-        startActivity(new Intent(this, MainActivity.class)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        startActivity(MainActivity.fresh(this));
         finish();
     }
 
@@ -981,7 +980,7 @@ public final class FirstRunActivity extends CardActivity {
             line.setAlpha(110);
             canvas.drawCircle(right, back, px(G_KEY), line);
             canvas.drawCircle(right, home, px(G_KEY), line);
-            canvas.drawPath(assistantIcon(right, back), line);
+            canvas.drawPath(voiceIcon(right, back), line);
             canvas.drawPath(muteIcon(right, home), line);
             line.setAlpha(full);
 
@@ -1003,13 +1002,18 @@ public final class FirstRunActivity extends CardActivity {
             return path;
         }
 
-        /** Google's Assistant: four dots, the big one low on the left. */
-        private Path assistantIcon(float x, float y) {
+        /**
+         * The voice key: a microphone. Google's own Assistant mark is theirs and is not copied, the
+         * user's choice of 2026-11-22 between the two.
+         */
+        private Path voiceIcon(float x, float y) {
             Path path = new Path();
-            path.addCircle(x - px(2.5f), y + px(0.5f), px(3.2f), Path.Direction.CW);
-            path.addCircle(x + px(3.5f), y - px(3.5f), px(1.6f), Path.Direction.CW);
-            path.addCircle(x + px(3.5f), y + px(4f), px(1.8f), Path.Direction.CW);
-            path.addCircle(x + px(6.5f), y + px(0.5f), px(0.9f), Path.Direction.CW);
+            path.addRoundRect(new RectF(x - px(2.5f), y - px(6.5f), x + px(2.5f), y + px(1.5f)), px(2.5f), px(2.5f), Path.Direction.CW);
+            path.addArc(new RectF(x - px(5), y - px(4), x + px(5), y + px(4)), 0, 180);
+            path.moveTo(x, y + px(4));
+            path.lineTo(x, y + px(6.5f));
+            path.moveTo(x - px(2.5f), y + px(6.5f));
+            path.lineTo(x + px(2.5f), y + px(6.5f));
             return path;
         }
 

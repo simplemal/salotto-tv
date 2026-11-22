@@ -20,6 +20,7 @@ import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.GradientDrawable;
 import android.graphics.Typeface;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
@@ -360,6 +361,10 @@ public final class TaskService extends AccessibilityService {
     static void restart() {
         TaskService service = running;
         if (service == null) return;
+        if (Fire.GOOGLE_TV) {
+            service.askRestart();
+            return;
+        }
         service.onFirePage(new Intent(Fire.DEVICE_PAGE), new String[][]{Fire.restart(service), Fire.restart(service)},
             new String[]{service.getString(R.string.task_restart_confirm), service.getString(R.string.task_restart_again)},
             service.getString(R.string.task_restarting), null);
@@ -433,6 +438,78 @@ public final class TaskService extends AccessibilityService {
         mask.addView(middle, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
         addMask(mask);
         return mask;
+    }
+
+    /**
+     * Google TV has no Amazon page to press: the mask asks for OK itself, then the shell restarts
+     * the device. Any other key gives up. Found on the Chromecast on 2026-11-22: the restart opened
+     * Amazon's device page, which is not there, and nothing happened.
+     */
+    private FrameLayout restartMask;
+    private boolean restarting;
+    private boolean restartPressed;
+    private final Runnable unmaskRestart = this::closeRestart;
+
+    private void askRestart() {
+        if (restartMask != null) return;
+        restartMask = mask(getString(R.string.task_restart_confirm), HomeCover.lastPicture());
+        restartMask.findViewWithTag(MASK_WHEEL).setVisibility(View.INVISIBLE);
+        main.postDelayed(unmaskRestart, MASK_LIMIT_MS);
+    }
+
+    private boolean keyOnRestart(int key, boolean ok, boolean up) {
+        // The release of the OK that chose Riavvia comes here too: only a press begun on the mask counts.
+        if (!up) {
+            restartPressed = true;
+            return true;
+        }
+        if (restarting || !restartPressed) return true;
+        if (!ok) {
+            closeRestart();
+            return true;
+        }
+        restarting = true;
+        ((TextView) restartMask.findViewWithTag(MASK_TITLE)).setText(R.string.task_restarting);
+        restartMask.findViewWithTag(MASK_WHEEL).setVisibility(View.VISIBLE);
+        main.removeCallbacks(unmaskRestart);
+        // If the device is still here after a while, the restart did not happen: the screen comes back.
+        main.postDelayed(unmaskRestart, MASK_LIMIT_MS);
+        shell("svc power reboot", output -> {
+            if (output == null) main.post(this::closeRestart);
+        });
+        return true;
+    }
+
+    private void closeRestart() {
+        main.removeCallbacks(unmaskRestart);
+        FrameLayout mask = restartMask;
+        restartMask = null;
+        restarting = false;
+        restartPressed = false;
+        if (mask != null && mask.isAttachedToWindow()) getSystemService(WindowManager.class).removeView(mask);
+    }
+
+    /**
+     * Google's Cast receiver, held awake. With Google's Home in front it stays awake by itself; with
+     * Salotto, Android counts it as an app in the background and freezes it, and a phone casting
+     * waits for minutes (the Chromecast, 2026-11-22: frozen at 16:02, woken at 16:05 only by the
+     * voice key). Bound as Netflix binds it, it lives as long as Salotto's service does.
+     */
+    private static final String CAST_PACKAGE = "com.google.android.apps.mediashell";
+    private static final String CAST_BIND = "com.google.cast.action.BIND";
+    private boolean castHeld;
+    private final android.content.ServiceConnection castLink = new android.content.ServiceConnection() {
+        @Override public void onServiceConnected(android.content.ComponentName name, android.os.IBinder service) { }
+        @Override public void onServiceDisconnected(android.content.ComponentName name) { }
+        @Override public void onNullBinding(android.content.ComponentName name) { }
+    };
+
+    private void holdCast() {
+        try {
+            castHeld = bindService(new Intent(CAST_BIND).setPackage(CAST_PACKAGE), castLink, Context.BIND_AUTO_CREATE);
+        } catch (SecurityException e) {
+            Log.w(TAG, "Cast not held", e);
+        }
     }
 
     /** Android's page for an uninstall is white and lasts two seconds. It closes by itself. */
@@ -641,6 +718,7 @@ public final class TaskService extends AccessibilityService {
         running = this;
         registerReceiver(screenOff, new IntentFilter(Intent.ACTION_SCREEN_OFF));
         if (Fire.GOOGLE_TV) registerReceiver(screenOn, new IntentFilter(Intent.ACTION_SCREEN_ON));
+        if (Fire.GOOGLE_TV) holdCast();
         cover = new HomeCover(this);
         showVeil();
         HomeCover.doubleHome = getSharedPreferences(KEYS_FILE, MODE_PRIVATE).getBoolean(DOUBLE_HOME, false);
@@ -657,6 +735,14 @@ public final class TaskService extends AccessibilityService {
     }
 
     @Override public void onDestroy() {
+        if (castHeld) {
+            castHeld = false;
+            try {
+                unbindService(castLink);
+            } catch (IllegalArgumentException e) {
+                // Already gone with the service.
+            }
+        }
         running = null;
         sleepAt = 0;
         if (panelWindow != null) panelWindow.close();
@@ -714,6 +800,9 @@ public final class TaskService extends AccessibilityService {
         boolean up = event.getAction() == KeyEvent.ACTION_UP;
         if (panelWindow != null && panelWindow.key(event)) return true;
         if (stopAnswer != null) return keyOnPreparedStop(event, key, ok, up);
+        if (restartMask != null && key != KeyEvent.KEYCODE_HOME) return keyOnRestart(key, ok, up);
+        // Home gives up the restart and goes on as Home.
+        if (restartMask != null && !restarting) closeRestart();
         if (Fire.GOOGLE_TV && key == KeyEvent.KEYCODE_HOME && cover != null) return googleHome(event);
         if (Fire.GOOGLE_TV && appKey(event)) return true;
         // Under a mask a press would move on a page nobody can see, a step from Reset or Uninstall.
@@ -1115,11 +1204,20 @@ public final class TaskService extends AccessibilityService {
 
     /**
      * READ_LOGS, given at installation, needs no adb: nothing is asked on the TV at startup. Without
-     * it the log takes an adb connection of its own, once there is one.
+     * it the log takes an adb connection of its own, once there is one. From Android 13 an app that
+     * reads the log with READ_LOGS makes Android ask on the screen, «Vuoi consentire all'app Salotto
+     * di accedere a tutti i log», at every start (the Chromecast, Android 14, 2026-11-22): there
+     * the log is read through adb, as the shell, which Android does not ask about.
      */
     private void startHomeLog() {
-        boolean own = checkSelfPermission(Manifest.permission.READ_LOGS) == PackageManager.PERMISSION_GRANTED;
-        if (homeLog != null || !own && client == null) return;
+        boolean own = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU
+            && checkSelfPermission(Manifest.permission.READ_LOGS) == PackageManager.PERMISSION_GRANTED;
+        if (homeLog != null) return;
+        if (!own && client == null) {
+            // There the connection is made now, not at the first command: the log is what covers Google's Home.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && adb != null) adb.post(this::connected);
+            return;
+        }
         Thread thread = new Thread(own ? this::watchOwnLog : this::watchHomeLog, "home-log");
         thread.setDaemon(true);
         thread.start();
