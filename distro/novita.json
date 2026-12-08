@@ -1,32 +1,68 @@
 {
-  "versionName": "1.1.5",
+  "versionName": "1.1.6-beta.1",
   "changes": {
     "en": [
-      "Salotto screensaver: the TV goes to standby at the chosen time again"
+      "Backdrops: collections update by themselves, and new ones arrive without updating Salotto",
+      "Salotto is much lighter: backdrop thumbnails are downloaded with each collection",
+      "Crossed-out network icon when the TV is not connected",
+      "Control center: a long Wi-Fi network name scrolls to show it in full",
+      "First version that also works on Chromecast with Google TV"
     ],
     "es": [
-      "Salvapantallas de Salotto: la TV vuelve a pasar a reposo a la hora elegida"
+      "Fondos: las colecciones se actualizan solas, y las nuevas llegan sin actualizar Salotto",
+      "Salotto es mucho más ligero: las miniaturas de los fondos se descargan con cada colección",
+      "Icono de red tachado cuando la TV no está conectada",
+      "Centro de control: el nombre largo de la red Wi-Fi se desplaza para verse entero",
+      "Primera versión que funciona también en Chromecast con Google TV"
     ],
     "fr": [
-      "Économiseur d’écran de Salotto : la TV se remet en veille à l’heure choisie"
+      "Fonds d’écran : les collections se mettent à jour toutes seules, et les nouvelles arrivent sans mettre à jour Salotto",
+      "Salotto est beaucoup plus léger : les miniatures des fonds se téléchargent avec chaque collection",
+      "Icône du réseau barrée quand la TV n’est pas connectée",
+      "Centre de contrôle : le nom long du réseau Wi-Fi défile pour s’afficher en entier",
+      "Première version qui fonctionne aussi sur Chromecast avec Google TV"
     ],
     "de": [
-      "Bildschirmschoner von Salotto: Der TV geht wieder zur gewählten Zeit in den Standby"
+      "Hintergründe: Die Sammlungen aktualisieren sich selbst, und neue kommen ohne Update von Salotto",
+      "Salotto ist viel leichter: Die Vorschaubilder der Hintergründe werden mit jeder Sammlung geladen",
+      "Durchgestrichenes Netzwerksymbol, wenn der TV nicht verbunden ist",
+      "Kontrollzentrum: Ein langer WLAN-Name läuft durch und ist ganz zu lesen",
+      "Erste Version, die auch auf Chromecast mit Google TV läuft"
     ],
     "pt": [
-      "Protetor de tela do Salotto: a TV volta a entrar em espera no horário escolhido"
+      "Fundos: as coleções se atualizam sozinhas, e as novas chegam sem atualizar o Salotto",
+      "O Salotto está muito mais leve: as miniaturas dos fundos são baixadas com cada coleção",
+      "Ícone de rede riscado quando a TV não está conectada",
+      "Central de controle: o nome longo da rede Wi-Fi rola para aparecer inteiro",
+      "Primeira versão que funciona também no Chromecast com Google TV"
     ],
     "ru": [
-      "Заставка Salotto: телевизор снова уходит в режим ожидания в выбранное время"
+      "Фоны: коллекции обновляются сами, а новые приходят без обновления Salotto",
+      "Salotto стал намного легче: миниатюры фонов загружаются вместе с каждой коллекцией",
+      "Перечёркнутый значок сети, когда телевизор не подключён",
+      "Центр управления: длинное имя сети Wi-Fi прокручивается, чтобы было видно целиком",
+      "Первая версия, которая работает и на Chromecast с Google TV"
     ],
     "ar": [
-      "شاشة توقف Salotto: يعود التلفاز إلى وضع الاستعداد في الوقت المختار"
+      "الخلفيات: تتحدث المجموعات تلقائيًا، وتصل المجموعات الجديدة دون تحديث Salotto",
+      "أصبح Salotto أخف بكثير: تُنزَّل الصور المصغرة للخلفيات مع كل مجموعة",
+      "أيقونة شبكة مشطوبة عندما يكون التلفاز غير متصل",
+      "مركز التحكم: يتحرك اسم شبكة Wi-Fi الطويل ليظهر كاملًا",
+      "أول إصدار يعمل أيضًا على Chromecast مع Google TV"
     ],
     "hi": [
-      "Salotto स्क्रीनसेवर: टीवी फिर से चुने गए समय पर स्टैंडबाय में जाता है"
+      "बैकग्राउंड: संग्रह अपने आप अपडेट होते हैं, और नए संग्रह Salotto को अपडेट किए बिना आ जाते हैं",
+      "Salotto अब बहुत हल्का है: बैकग्राउंड के थंबनेल हर संग्रह के साथ डाउनलोड होते हैं",
+      "टीवी कनेक्ट न होने पर नेटवर्क आइकन पर कटी हुई रेखा",
+      "कंट्रोल सेंटर: Wi-Fi नेटवर्क का लंबा नाम पूरा दिखाने के लिए स्क्रॉल होता है",
+      "पहला संस्करण जो Google TV वाले Chromecast पर भी चलता है"
     ],
     "zh": [
-      "Salotto 屏幕保护程序：电视重新按所选时间进入待机"
+      "背景：合集会自动更新，新合集无需更新 Salotto 即可获得",
+      "Salotto 轻巧了许多：背景缩略图随各个合集一起下载",
+      "电视未联网时网络图标显示为划线",
+      "控制中心：过长的 Wi-Fi 网络名称会滚动显示全文",
+      "首个也可在 Chromecast with Google TV 上运行的版本"
     ]
   }
 }
